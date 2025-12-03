@@ -1,9 +1,8 @@
 import streamlit as st
 import pandas as pd
 import plotly.graph_objects as go
-import plotly.express as px
 import instaloader
-from datetime import datetime, timedelta
+from datetime import datetime
 import time
 from typing import Optional, Tuple, List, Dict, Any
 
@@ -15,401 +14,366 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# --- CUSTOM CSS - Premium Dark Theme ---
+# --- CUSTOM CSS - Premium Audit Theme ---
 st.markdown("""
 <style>
-    /* Import distinctive fonts */
-    @import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    /* Import fonts */
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
     
     /* Root variables */
     :root {
-        --bg-primary: #0a0a0f;
-        --bg-secondary: #12121a;
-        --bg-card: #1a1a24;
-        --accent-red: #ff3b3b;
-        --accent-red-glow: rgba(255, 59, 59, 0.3);
-        --accent-orange: #ff6b35;
-        --accent-green: #00d984;
+        --bg-primary: #050505;
+        --bg-secondary: #0a0a0a;
+        --bg-surface: #111111;
+        --card-bg: rgba(255, 255, 255, 0.03);
+        --card-border: rgba(255, 255, 255, 0.08);
+        --card-hover-border: rgba(255, 255, 255, 0.2);
+
         --text-primary: #ffffff;
-        --text-secondary: #8b8b9e;
-        --text-muted: #5a5a6e;
-        --border-color: #2a2a3a;
-        --gradient-red: linear-gradient(135deg, #ff3b3b 0%, #ff6b35 100%);
+        --text-secondary: #9ca3af;
+        --text-muted: #6b7280;
+
+        --accent-red: #ef4444;
+        --accent-red-glow: rgba(239, 68, 68, 0.5);
+        --accent-orange: #f97316;
+        --accent-green: #10b981;
+        --accent-blue: #3b82f6;
+
+        --gradient-primary: linear-gradient(135deg, #ef4444 0%, #f97316 100%);
+        --gradient-surface: linear-gradient(180deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%);
     }
     
-    /* Main container styling */
+    /* Global Reset & Base Styles */
     .main {
-        background: var(--bg-primary);
-        font-family: 'Sora', sans-serif;
+        background-color: var(--bg-primary);
+        font-family: 'Inter', sans-serif;
+        color: var(--text-primary);
     }
     
     .stApp {
-        background: var(--bg-primary);
+        background-color: var(--bg-primary);
+    }
+
+    h1, h2, h3, h4, h5, h6 {
+        font-family: 'Inter', sans-serif;
+        font-weight: 600;
+        color: var(--text-primary);
+        letter-spacing: -0.02em;
     }
     
-    /* Hide Streamlit branding */
+    /* Hide Streamlit Elements */
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
     header {visibility: hidden;}
     
-    /* Sidebar styling */
+    /* Sidebar Styling */
     [data-testid="stSidebar"] {
-        background: var(--bg-secondary);
-        border-right: 1px solid var(--border-color);
+        background-color: var(--bg-secondary);
+        border-right: 1px solid var(--card-border);
     }
     
     [data-testid="stSidebar"] .stTextInput input,
     [data-testid="stSidebar"] .stNumberInput input {
-        background: var(--bg-card);
-        border: 1px solid var(--border-color);
+        background: var(--bg-surface);
+        border: 1px solid var(--card-border);
         color: var(--text-primary);
-        font-family: 'JetBrains Mono', monospace;
-        border-radius: 8px;
+        border-radius: 6px;
     }
     
-    [data-testid="stSidebar"] .stTextInput input:focus,
-    [data-testid="stSidebar"] .stNumberInput input:focus {
-        border-color: var(--accent-red);
-        box-shadow: 0 0 0 2px var(--accent-red-glow);
+    /* Metric Cards Grid */
+    .metrics-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+        margin-bottom: 30px;
     }
     
-    /* Custom metric cards */
+    /* Standard Metric Card */
     .metric-card {
-        background: var(--bg-card);
-        border: 1px solid var(--border-color);
-        padding: 28px 24px;
-        border-radius: 16px;
-        text-align: center;
-        position: relative;
-        overflow: hidden;
-        transition: all 0.3s ease;
-    }
-    
-    .metric-card::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 3px;
-        background: var(--gradient-red);
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: 12px;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        transition: all 0.2s ease;
+        backdrop-filter: blur(10px);
     }
     
     .metric-card:hover {
-        border-color: var(--accent-red);
-        transform: translateY(-2px);
-        box-shadow: 0 8px 32px rgba(255, 59, 59, 0.15);
+        border-color: var(--card-hover-border);
+        background: rgba(255, 255, 255, 0.05);
     }
     
-    .big-number {
-        font-size: 2.8em;
-        font-weight: 700;
-        background: var(--gradient-red);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-        font-family: 'JetBrains Mono', monospace;
-        letter-spacing: -1px;
-    }
-    
-    .label {
+    .metric-label {
         font-size: 0.85em;
-        color: var(--text-secondary);
         text-transform: uppercase;
-        letter-spacing: 1.5px;
+        letter-spacing: 0.05em;
+        color: var(--text-secondary);
+        margin-bottom: 8px;
         font-weight: 500;
-        margin-bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
     }
     
-    .sub-label {
-        font-size: 0.75em;
+    .metric-value {
+        font-size: 2.5em;
+        font-weight: 700;
+        font-family: 'JetBrains Mono', monospace;
+        color: var(--text-primary);
+        line-height: 1.1;
+    }
+
+    .metric-sub {
+        font-size: 0.8em;
         color: var(--text-muted);
         margin-top: 8px;
     }
     
-    /* Alert card for revenue leak */
-    .alert-card {
-        background: linear-gradient(135deg, rgba(255, 59, 59, 0.1) 0%, rgba(255, 107, 53, 0.1) 100%);
-        border: 1px solid var(--accent-red);
-        padding: 28px 24px;
-        border-radius: 16px;
-        text-align: center;
-        position: relative;
-        animation: pulse-border 2s ease-in-out infinite;
-    }
-    
-    @keyframes pulse-border {
-        0%, 100% { box-shadow: 0 0 20px var(--accent-red-glow); }
-        50% { box-shadow: 0 0 40px var(--accent-red-glow); }
-    }
-    
-    .alert-card .big-number {
-        font-size: 3.2em;
-    }
-    
-    /* Profile header */
-    .profile-header {
-        background: var(--bg-card);
-        border: 1px solid var(--border-color);
-        border-radius: 16px;
+    /* ALERT / Revenue Leak Card */
+    .revenue-card {
+        background: radial-gradient(circle at top right, rgba(239, 68, 68, 0.15), transparent 60%),
+                    var(--card-bg);
+        border: 1px solid rgba(239, 68, 68, 0.3);
+        border-radius: 12px;
         padding: 24px;
-        margin-bottom: 24px;
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 0 30px rgba(239, 68, 68, 0.05);
+        animation: pulse-glow 3s infinite alternate;
     }
     
-    .profile-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        background: var(--bg-secondary);
-        padding: 6px 12px;
-        border-radius: 20px;
-        font-size: 0.8em;
-        color: var(--text-secondary);
-        border: 1px solid var(--border-color);
+    @keyframes pulse-glow {
+        0% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.05); border-color: rgba(239, 68, 68, 0.3); }
+        100% { box-shadow: 0 0 40px rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.5); }
     }
     
-    .verified-badge {
-        color: var(--accent-green);
+    .revenue-card .metric-value {
+        color: var(--accent-red);
+        text-shadow: 0 0 20px rgba(239, 68, 68, 0.4);
     }
     
-    /* Section headers */
-    .section-header {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin: 32px 0 20px 0;
-        padding-bottom: 12px;
-        border-bottom: 1px solid var(--border-color);
+    .revenue-card .metric-label {
+        color: var(--accent-red);
     }
     
-    .section-header h3 {
-        margin: 0;
+    .revenue-badge {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        background: rgba(239, 68, 68, 0.2);
+        color: var(--accent-red);
+        font-size: 0.65em;
+        padding: 4px 8px;
+        border-radius: 4px;
+        text-transform: uppercase;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+    
+    /* Section Headers */
+    .section-title {
+        font-size: 1.1em;
         font-weight: 600;
         color: var(--text-primary);
-        font-size: 1.1em;
-        letter-spacing: 0.5px;
+        margin: 40px 0 20px 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
     }
     
-    .section-icon {
-        font-size: 1.4em;
+    .section-title::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--card-border);
     }
     
-    /* Button styling */
-    .stButton > button {
-        width: 100%;
-        background: var(--gradient-red) !important;
-        color: white !important;
-        border: none !important;
-        padding: 14px 24px !important;
-        border-radius: 10px !important;
-        font-weight: 600 !important;
-        font-family: 'Sora', sans-serif !important;
-        letter-spacing: 0.5px !important;
-        transition: all 0.3s ease !important;
-        text-transform: uppercase !important;
-        font-size: 0.9em !important;
-    }
-    
-    .stButton > button:hover {
-        transform: translateY(-2px) !important;
-        box-shadow: 0 8px 24px var(--accent-red-glow) !important;
-    }
-    
-    /* Data table styling */
-    .post-table {
-        background: var(--bg-card);
+    /* Post Table Styling */
+    .table-container {
+        background: var(--bg-surface);
+        border: 1px solid var(--card-border);
         border-radius: 12px;
         overflow: hidden;
-        border: 1px solid var(--border-color);
     }
     
-    .post-row {
+    .table-header {
         display: grid;
-        grid-template-columns: 1fr 100px 100px 120px;
-        padding: 16px 20px;
-        border-bottom: 1px solid var(--border-color);
+        grid-template-columns: 3fr 1fr 1fr 1fr;
+        padding: 16px 24px;
+        background: rgba(255,255,255,0.02);
+        border-bottom: 1px solid var(--card-border);
+        font-size: 0.75em;
+        font-weight: 600;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+    
+    .table-row {
+        display: grid;
+        grid-template-columns: 3fr 1fr 1fr 1fr;
+        padding: 20px 24px;
+        border-bottom: 1px solid var(--card-border);
         align-items: center;
-        transition: background 0.2s ease;
+        transition: background 0.1s ease;
     }
     
-    .post-row:hover {
-        background: rgba(255, 59, 59, 0.05);
-    }
-    
-    .post-row:last-child {
+    .table-row:last-child {
         border-bottom: none;
     }
     
-    .post-header {
-        background: var(--bg-secondary);
-        font-weight: 600;
-        color: var(--text-secondary);
-        font-size: 0.75em;
-        text-transform: uppercase;
-        letter-spacing: 1px;
+    .table-row:hover {
+        background: rgba(255,255,255,0.03);
     }
     
-    .post-caption {
-        color: var(--text-primary);
-        font-size: 0.9em;
-    }
-    
-    .post-stat {
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 0.9em;
-        color: var(--text-primary);
-    }
-    
-    .post-stat.comments {
-        color: var(--accent-red);
-        font-weight: 600;
-    }
-    
-    /* Empty state */
-    .empty-state {
+    .col-center {
         text-align: center;
-        padding: 80px 40px;
-        max-width: 600px;
-        margin: 0 auto;
+        font-family: 'JetBrains Mono', monospace;
     }
     
-    .empty-state h1 {
-        font-size: 2.5em;
-        font-weight: 700;
-        margin-bottom: 16px;
-        background: var(--gradient-red);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
+    .post-text {
+        font-size: 0.9em;
+        color: var(--text-primary);
+        line-height: 1.5;
+        margin-bottom: 4px;
     }
     
-    .empty-state p {
-        color: var(--text-secondary);
-        font-size: 1.1em;
-        line-height: 1.6;
+    .post-date {
+        font-size: 0.75em;
+        color: var(--text-muted);
+    }
+
+    .highlight-stat {
+        color: var(--accent-orange);
+        font-weight: 600;
     }
     
-    /* Info boxes */
-    .info-box {
-        background: var(--bg-card);
-        border: 1px solid var(--border-color);
-        border-radius: 10px;
-        padding: 16px;
+    /* Profile Header */
+    .profile-hero {
+        background: linear-gradient(180deg, var(--bg-surface) 0%, var(--bg-primary) 100%);
+        border: 1px solid var(--card-border);
+        border-radius: 16px;
+        padding: 32px;
+        display: flex;
+        align-items: center;
+        gap: 32px;
+        margin-bottom: 40px;
+    }
+    
+    .profile-img-container {
+        position: relative;
+    }
+    
+    .profile-img {
+        width: 100px;
+        height: 100px;
+        border-radius: 50%;
+        border: 2px solid var(--card-border);
+        object-fit: cover;
+    }
+    
+    .stat-pill {
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        padding: 6px 12px;
+        border-radius: 20px;
         font-size: 0.85em;
         color: var(--text-secondary);
+        display: inline-flex;
+        gap: 6px;
     }
     
-    .info-box.warning {
-        border-color: var(--accent-orange);
-        background: rgba(255, 107, 53, 0.1);
+    .stat-pill strong {
+        color: var(--text-primary);
     }
     
-    /* Insight cards */
+    /* Insight Cards */
     .insight-card {
-        background: var(--bg-card);
-        border: 1px solid var(--border-color);
+        background: var(--bg-surface);
+        border: 1px solid var(--card-border);
         border-radius: 12px;
         padding: 20px;
-        margin-bottom: 16px;
-    }
-    
-    .insight-title {
-        font-weight: 600;
-        color: var(--text-primary);
-        margin-bottom: 8px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-    
-    .insight-value {
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 1.4em;
-        font-weight: 600;
-        color: var(--accent-orange);
-    }
-    
-    .insight-desc {
-        font-size: 0.85em;
-        color: var(--text-secondary);
-        margin-top: 8px;
-    }
-    
-    /* Progress bar */
-    .progress-container {
-        background: var(--bg-secondary);
-        border-radius: 8px;
-        height: 8px;
-        overflow: hidden;
-        margin: 12px 0;
-    }
-    
-    .progress-bar {
         height: 100%;
-        background: var(--gradient-red);
-        border-radius: 8px;
-        transition: width 0.5s ease;
     }
     
-    /* Divider */
-    .custom-divider {
-        height: 1px;
-        background: var(--border-color);
-        margin: 32px 0;
-    }
-    
-    /* Recommendation box */
-    .recommendation-box {
-        background: linear-gradient(135deg, rgba(0, 217, 132, 0.1) 0%, rgba(0, 217, 132, 0.05) 100%);
-        border: 1px solid var(--accent-green);
-        border-radius: 16px;
-        padding: 24px;
-        margin-top: 24px;
-    }
-    
-    .recommendation-title {
-        color: var(--accent-green);
-        font-weight: 600;
-        font-size: 1.1em;
+    .insight-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
         margin-bottom: 12px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
     }
     
-    .recommendation-text {
-        color: var(--text-secondary);
-        line-height: 1.6;
+    .insight-icon {
+        font-size: 1.2em;
+        padding: 8px;
+        background: rgba(255,255,255,0.05);
+        border-radius: 8px;
     }
     
-    /* Logo styling */
-    .logo-container {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin-bottom: 32px;
-        padding-bottom: 24px;
-        border-bottom: 1px solid var(--border-color);
-    }
-    
-    .logo-text {
-        font-size: 1.4em;
+    .insight-value-lg {
+        font-size: 1.8em;
         font-weight: 700;
-        background: var(--gradient-red);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
+        font-family: 'JetBrains Mono', monospace;
+        color: var(--text-primary);
+        margin-bottom: 4px;
     }
     
-    .logo-subtitle {
-        font-size: 0.7em;
-        color: var(--text-muted);
-        text-transform: uppercase;
-        letter-spacing: 2px;
+    /* Button Override */
+    .stButton button {
+        background: var(--gradient-primary) !important;
+        border: none !important;
+        color: white !important;
+        font-weight: 600 !important;
+        padding: 12px 24px !important;
+        border-radius: 8px !important;
+        width: 100%;
+        transition: opacity 0.2s ease !important;
     }
+    
+    .stButton button:hover {
+        opacity: 0.9 !important;
+        box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3) !important;
+    }
+    
+    /* Empty State */
+    .empty-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 100px 20px;
+        text-align: center;
+    }
+    
+    .empty-icon {
+        font-size: 4em;
+        margin-bottom: 24px;
+        opacity: 0.5;
+        animation: float 6s ease-in-out infinite;
+    }
+    
+    @keyframes float {
+        0% { transform: translateY(0px); }
+        50% { transform: translateY(-10px); }
+        100% { transform: translateY(0px); }
+    }
+    
+    .glass-box {
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid var(--card-border);
+        padding: 24px;
+        border-radius: 12px;
+        text-align: left;
+        max-width: 500px;
+        margin-top: 40px;
+    }
+
 </style>
 """, unsafe_allow_html=True)
-
 
 # --- DATA CLASSES & TYPES ---
 
@@ -483,14 +447,6 @@ def get_lead_conversion_rate(followers: int) -> float:
 def analyze_instagram(username: str, offer_price: float, num_posts: int = 5) -> Tuple[Optional[ProfileData], Optional[List[Dict]], Optional[AuditStats]]:
     """
     Connects to Instagram via Instaloader to fetch REAL data.
-    
-    Args:
-        username: Instagram username to analyze
-        offer_price: High-ticket offer value for revenue calculation
-        num_posts: Number of recent posts to analyze (default: 5)
-    
-    Returns:
-        Tuple of (ProfileData, posts_list, AuditStats) or (None, None, None) on error
     """
     L = instaloader.Instaloader(
         download_pictures=False,
@@ -546,7 +502,7 @@ def analyze_instagram(username: str, offer_price: float, num_posts: int = 5) -> 
                 "likes": post.likes,
                 "comments": post.comments,
                 "engagement": engagement,
-                "caption": (post.caption[:60] + "...") if post.caption and len(post.caption) > 60 else (post.caption or "No Caption"),
+                "caption": (post.caption[:80] + "...") if post.caption and len(post.caption) > 80 else (post.caption or "No Caption"),
                 "is_video": post.is_video,
                 "shortcode": post.shortcode
             })
@@ -587,394 +543,256 @@ def analyze_instagram(username: str, offer_price: float, num_posts: int = 5) -> 
     except instaloader.exceptions.ProfileNotExistsException:
         st.error(f"❌ Profile @{username} does not exist or is private.")
         return None, None, None
-    except instaloader.exceptions.ConnectionException as e:
-        st.error(f"⚠️ Connection blocked by Instagram. This commonly happens on cloud servers. Try running locally or wait a few minutes.")
-        st.info("💡 Tip: Running this app on your local machine with `streamlit run app.py` usually works better.")
+    except instaloader.exceptions.ConnectionException:
+        st.error(f"⚠️ Connection blocked by Instagram. Try running locally.")
         return None, None, None
     except instaloader.exceptions.TooManyRequestsException:
-        st.error("⏱️ Rate limited by Instagram. Please wait a few minutes before trying again.")
+        st.error("⏱️ Rate limited by Instagram. Please wait a few minutes.")
         return None, None, None
     except Exception as e:
         st.error(f"⚠️ An unexpected error occurred: {str(e)}")
         return None, None, None
 
 
+# --- RENDER FUNCTIONS ---
+
 def render_profile_header(profile: ProfileData):
-    """Render the profile header section."""
-    st.markdown(f"""
-    <div class="profile-header">
-        <div style="display: flex; align-items: center; gap: 20px;">
-            <img src="{profile.pic_url}" style="width: 80px; height: 80px; border-radius: 50%; border: 3px solid #2a2a3a;" />
-            <div>
-                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px;">
-                    <span style="font-size: 1.4em; font-weight: 600; color: white;">@{profile.username}</span>
-                    {'<span class="verified-badge">✓ Verified</span>' if profile.is_verified else ''}
-                </div>
-                <div style="display: flex; gap: 24px; margin-bottom: 12px;">
-                    <span class="profile-badge">
-                        <strong style="color: white;">{format_number(profile.followers)}</strong> Followers
-                    </span>
-                    <span class="profile-badge">
-                        <strong style="color: white;">{format_number(profile.following)}</strong> Following
-                    </span>
-                    <span class="profile-badge">
-                        <strong style="color: white;">{format_number(profile.posts_count)}</strong> Posts
-                    </span>
-                </div>
-                <p style="color: #8b8b9e; font-size: 0.9em; margin: 0; max-width: 500px;">{profile.bio[:150]}{'...' if len(profile.bio) > 150 else ''}</p>
-            </div>
-        </div>
+    """Render the polished profile header."""
+    st.markdown(f'''
+<div class="profile-hero">
+    <div class="profile-img-container">
+        <img src="{profile.pic_url}" class="profile-img" />
     </div>
-    """, unsafe_allow_html=True)
+    <div style="flex: 1;">
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+            <h1 style="margin: 0; font-size: 2em;">@{profile.username}</h1>
+            {'<span style="color: #3b82f6;">✓</span>' if profile.is_verified else ''}
+        </div>
+        <div style="display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap;">
+            <div class="stat-pill"><strong>{format_number(profile.followers)}</strong> Followers</div>
+            <div class="stat-pill"><strong>{format_number(profile.following)}</strong> Following</div>
+            <div class="stat-pill"><strong>{format_number(profile.posts_count)}</strong> Posts</div>
+        </div>
+        <p style="color: var(--text-secondary); font-size: 0.95em; max-width: 600px; line-height: 1.5;">
+            {profile.bio[:200]}{'...' if len(profile.bio) > 200 else ''}
+        </p>
+    </div>
+</div>
+''', unsafe_allow_html=True)
 
 
 def render_metric_cards(stats: AuditStats, num_posts: int):
-    """Render the main metric cards."""
-    st.markdown("""
-    <div class="section-header">
-        <span class="section-icon">🚨</span>
-        <h3>REVENUE LEAK DETECTION</h3>
+    """Render the 3 main cards with custom HTML/CSS grid."""
+    st.markdown(f'''
+<div class="metrics-grid">
+    <div class="metric-card">
+        <div class="metric-label">
+            <span>💬</span> Missed Comments
+        </div>
+        <div class="metric-value">{stats.total_comments:,}</div>
+        <div class="metric-sub">Across last {num_posts} posts</div>
     </div>
-    """, unsafe_allow_html=True)
+    
+    <div class="metric-card">
+        <div class="metric-label">
+            <span>👥</span> Leads Ignored
+        </div>
+        <div class="metric-value">{stats.estimated_leads:,}</div>
+        <div class="metric-sub">Qualified prospects (Est.)</div>
+    </div>
+    
+    <div class="revenue-card">
+        <div class="revenue-badge">Critical</div>
+        <div class="metric-label">
+            <span>💸</span> Revenue Leak
+        </div>
+        <div class="metric-value">${stats.potential_revenue:,.0f}</div>
+        <div class="metric-sub" style="color: rgba(239, 68, 68, 0.8);">Unclaimed potential revenue</div>
+    </div>
+</div>
+''', unsafe_allow_html=True)
+
+
+def render_chart_and_table(posts: List[Dict]):
+    """Render chart and table side by side."""
+    
+    col1, col2 = st.columns([1, 1])
+    
+    with col1:
+        st.markdown('<div class="section-title"><span>📊</span> Engagement Trends</div>', unsafe_allow_html=True)
+
+        df = pd.DataFrame(posts)
+        df['date_str'] = df['date'].apply(lambda x: x.strftime('%b %d'))
+
+        # Create a sleek Plotly chart
+        fig = go.Figure()
+
+        fig.add_trace(go.Bar(
+            name='Likes',
+            x=df['date_str'],
+            y=df['likes'],
+            marker_color='#2d2d3a',
+            hovertemplate='Likes: %{y}<extra></extra>'
+        ))
+
+        fig.add_trace(go.Bar(
+            name='Comments',
+            x=df['date_str'],
+            y=df['comments'],
+            marker_color='#f97316',
+            hovertemplate='Comments: %{y}<extra></extra>'
+        ))
+
+        fig.update_layout(
+            barmode='overlay',
+            plot_bgcolor='rgba(0,0,0,0)',
+            paper_bgcolor='rgba(0,0,0,0)',
+            font=dict(family='Inter', color='#9ca3af'),
+            margin=dict(l=0, r=0, t=20, b=40),
+            height=300,
+            showlegend=True,
+            legend=dict(
+                orientation="h",
+                yanchor="bottom",
+                y=1.02,
+                xanchor="right",
+                x=1
+            ),
+            xaxis=dict(showgrid=False),
+            yaxis=dict(showgrid=True, gridcolor='rgba(255,255,255,0.05)')
+        )
+
+        st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+
+    with col2:
+        st.markdown('<div class="section-title"><span>📝</span> Post Analysis</div>', unsafe_allow_html=True)
+
+        table_html = '''
+<div class="table-container">
+    <div class="table-header">
+        <div>Content</div>
+        <div class="col-center">Likes</div>
+        <div class="col-center">Cmts</div>
+        <div class="col-center">Type</div>
+    </div>
+'''
+        
+        for post in posts:
+            post_type = "Video" if post.get('is_video', False) else "Image"
+            date_str = post['date'].strftime('%b %d')
+
+            table_html += f'''
+    <div class="table-row">
+        <div>
+            <div class="post-text">{post['caption']}</div>
+            <div class="post-date">{date_str}</div>
+        </div>
+        <div class="col-center">{post['likes']:,}</div>
+        <div class="col-center highlight-stat">{post['comments']:,}</div>
+        <div class="col-center" style="font-size: 0.8em; color: #6b7280;">{post_type}</div>
+    </div>
+    '''
+
+        table_html += "</div>"
+        st.markdown(table_html, unsafe_allow_html=True)
+
+
+def render_insights_grid(stats: AuditStats, profile: ProfileData, offer_price: float):
+    """Render the bottom insights section."""
+    st.markdown('<div class="section-title"><span>💡</span> Strategic Insights</div>', unsafe_allow_html=True)
     
     col1, col2, col3 = st.columns(3)
+
+    monthly_leads = stats.estimated_leads * 6
+    monthly_rev = monthly_leads * offer_price
     
     with col1:
-        st.markdown(f"""
-        <div class="metric-card">
-            <div class="label">Missed Comments</div>
-            <div class="big-number">{stats.total_comments:,}</div>
-            <div class="sub-label">Last {num_posts} posts analyzed</div>
-        </div>
-        """, unsafe_allow_html=True)
-    
+        st.markdown(f'''
+<div class="insight-card">
+    <div class="insight-header">
+        <span class="insight-icon">📈</span>
+        <span style="font-size: 0.8em; color: var(--text-muted);">ENGAGEMENT</span>
+    </div>
+    <div class="insight-value-lg">{stats.engagement_rate:.2f}%</div>
+    <p style="font-size: 0.85em; color: var(--text-secondary); margin: 0;">
+        Benchmarked against similar accounts. Anything above 1.5% is considered healthy.
+    </p>
+</div>
+''', unsafe_allow_html=True)
+        
     with col2:
-        st.markdown(f"""
-        <div class="metric-card">
-            <div class="label">Estimated Leads Lost</div>
-            <div class="big-number">{stats.estimated_leads:,}</div>
-            <div class="sub-label">Potential buyers ignored</div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(f'''
+<div class="insight-card">
+    <div class="insight-header">
+        <span class="insight-icon">📅</span>
+        <span style="font-size: 0.8em; color: var(--text-muted);">MONTHLY PROJECTION</span>
+    </div>
+    <div class="insight-value-lg" style="color: var(--accent-green);">${monthly_rev:,.0f}</div>
+    <p style="font-size: 0.85em; color: var(--text-secondary); margin: 0;">
+        Estimated recurring monthly revenue opportunity based on current lead volume.
+    </p>
+</div>
+''', unsafe_allow_html=True)
 
     with col3:
-        st.markdown(f"""
-        <div class="alert-card">
-            <div class="label">Potential Revenue Leak</div>
-            <div class="big-number">${stats.potential_revenue:,.0f}</div>
-            <div class="sub-label">Money left on the table</div>
-        </div>
-        """, unsafe_allow_html=True)
-
-
-def render_engagement_chart(posts: List[Dict]):
-    """Render the engagement breakdown chart."""
-    st.markdown("""
-    <div class="section-header">
-        <span class="section-icon">📊</span>
-        <h3>ENGAGEMENT BREAKDOWN</h3>
+        st.markdown(f'''
+<div class="insight-card">
+    <div class="insight-header">
+        <span class="insight-icon">⚡</span>
+        <span style="font-size: 0.8em; color: var(--text-muted);">VELOCITY</span>
     </div>
-    """, unsafe_allow_html=True)
-    
-    df = pd.DataFrame(posts)
-    df['date_str'] = df['date'].apply(lambda x: x.strftime('%b %d'))
-    
-    fig = go.Figure()
-    
-    # Likes bars
-    fig.add_trace(go.Bar(
-        name='Likes',
-        x=df['date_str'],
-        y=df['likes'],
-        marker_color='#3d3d4d',
-        marker_line_width=0,
-        hovertemplate='<b>Likes:</b> %{y:,}<extra></extra>'
-    ))
-    
-    # Comments bars (highlighted as leads)
-    fig.add_trace(go.Bar(
-        name='Comments (Potential Leads)',
-        x=df['date_str'],
-        y=df['comments'],
-        marker_color='#ff3b3b',
-        marker_line_width=0,
-        hovertemplate='<b>Comments:</b> %{y:,}<extra></extra>'
-    ))
-    
-    fig.update_layout(
-        barmode='group',
-        plot_bgcolor='#0a0a0f',
-        paper_bgcolor='#0a0a0f',
-        font=dict(family='Sora, sans-serif', color='#8b8b9e'),
-        legend=dict(
-            orientation='h',
-            yanchor='bottom',
-            y=1.02,
-            xanchor='right',
-            x=1,
-            bgcolor='rgba(0,0,0,0)',
-            font=dict(size=11)
-        ),
-        margin=dict(l=40, r=40, t=60, b=40),
-        xaxis=dict(
-            showgrid=False,
-            showline=False,
-            tickfont=dict(size=11)
-        ),
-        yaxis=dict(
-            showgrid=True,
-            gridcolor='#1a1a24',
-            showline=False,
-            tickfont=dict(size=11)
-        ),
-        height=350,
-        bargap=0.3,
-        bargroupgap=0.1
-    )
-    
-    st.plotly_chart(fig, use_container_width=True)
-
-
-def render_posts_table(posts: List[Dict]):
-    """Render the posts analysis table."""
-    st.markdown("""
-    <div class="section-header">
-        <span class="section-icon">📝</span>
-        <h3>POST-BY-POST ANALYSIS</h3>
-    </div>
-    """, unsafe_allow_html=True)
-    
-    # Table header
-    st.markdown("""
-    <div class="post-table">
-        <div class="post-row post-header">
-            <div>POST</div>
-            <div style="text-align: center;">LIKES</div>
-            <div style="text-align: center;">COMMENTS</div>
-            <div style="text-align: center;">TYPE</div>
-        </div>
-    """, unsafe_allow_html=True)
-    
-    # Table rows
-    for post in posts:
-        post_type = "🎬 Video" if post.get('is_video', False) else "📷 Image"
-        date_str = post['date'].strftime('%b %d, %Y')
-        
-        st.markdown(f"""
-        <div class="post-row">
-            <div>
-                <div class="post-caption">{post['caption']}</div>
-                <div style="font-size: 0.75em; color: #5a5a6e; margin-top: 4px;">{date_str}</div>
-            </div>
-            <div class="post-stat" style="text-align: center;">{post['likes']:,}</div>
-            <div class="post-stat comments" style="text-align: center;">{post['comments']:,}</div>
-            <div style="text-align: center; color: #8b8b9e;">{post_type}</div>
-        </div>
-        """, unsafe_allow_html=True)
-    
-    st.markdown("</div>", unsafe_allow_html=True)
-
-
-def render_insights(stats: AuditStats, profile: ProfileData, offer_price: float):
-    """Render additional insights section."""
-    st.markdown("""
-    <div class="section-header">
-        <span class="section-icon">💡</span>
-        <h3>KEY INSIGHTS</h3>
-    </div>
-    """, unsafe_allow_html=True)
-    
-    col1, col2 = st.columns(2)
-    
-    with col1:
-        # Engagement rate insight
-        rate_status = "Excellent" if stats.engagement_rate > 3 else "Good" if stats.engagement_rate > 1 else "Needs Work"
-        st.markdown(f"""
-        <div class="insight-card">
-            <div class="insight-title">📈 Engagement Rate</div>
-            <div class="insight-value">{stats.engagement_rate:.2f}%</div>
-            <div class="insight-desc">
-                Status: <strong>{rate_status}</strong><br/>
-                Industry average for coaches: 1-3%
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-        
-        # Average engagement
-        st.markdown(f"""
-        <div class="insight-card">
-            <div class="insight-title">⚡ Avg. Engagement/Post</div>
-            <div class="insight-value">{stats.avg_engagement:,.0f}</div>
-            <div class="insight-desc">
-                Combined likes + comments per post
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-    
-    with col2:
-        # Monthly projection
-        monthly_leads = stats.estimated_leads * 6  # Assuming ~30 posts/month
-        monthly_revenue = monthly_leads * offer_price
-        st.markdown(f"""
-        <div class="insight-card">
-            <div class="insight-title">📅 Monthly Revenue Potential</div>
-            <div class="insight-value">${monthly_revenue:,.0f}</div>
-            <div class="insight-desc">
-                Projected from ~{monthly_leads:,} leads/month<br/>
-                Based on current engagement patterns
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-        
-        # Response time impact
-        st.markdown(f"""
-        <div class="insight-card">
-            <div class="insight-title">⏱️ Response Time Impact</div>
-            <div class="insight-value">78%</div>
-            <div class="insight-desc">
-                Leads contacted within 5 mins have 78% higher conversion<br/>
-                <span style="color: #ff3b3b;">Manual responses can't match this speed</span>
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-
-
-def render_recommendation():
-    """Render the final recommendation section."""
-    st.markdown("""
-    <div class="recommendation-box">
-        <div class="recommendation-title">
-            ✅ AUDIT RECOMMENDATION
-        </div>
-        <div class="recommendation-text">
-            <p><strong>Analysis Complete.</strong> This account shows significant untapped revenue potential in their comment engagement.</p>
-            <p style="margin-top: 12px;">
-                <strong>Recommended Solution:</strong> Automated DM system to instantly engage comment leads with personalized responses, 
-                qualifying questions, and booking links. This captures prospects while intent is highest.
-            </p>
-            <p style="margin-top: 12px; color: #00d984;">
-                ➜ Typical ROI: 5-10x within 60 days of implementation
-            </p>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-
-def render_empty_state():
-    """Render the empty state when no audit has been run."""
-    st.markdown("""
-    <div class="empty-state">
-        <div style="font-size: 4em; margin-bottom: 24px;">🔍</div>
-        <h1>Instagram Revenue Auditor</h1>
-        <p>
-            Enter any public Instagram username to analyze their engagement patterns 
-            and calculate potential revenue being lost from unaddressed comments.
-        </p>
-        <div style="margin-top: 32px; padding: 20px; background: #1a1a24; border-radius: 12px; text-align: left;">
-            <p style="color: #8b8b9e; font-size: 0.9em; margin: 0;">
-                <strong style="color: white;">How it works:</strong><br/><br/>
-                1️⃣ Enter a username (coaches, creators, businesses)<br/>
-                2️⃣ Set their typical high-ticket offer value<br/>
-                3️⃣ Get instant leak analysis with revenue projections
-            </p>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+    <div class="insight-value-lg">Instant</div>
+    <p style="font-size: 0.85em; color: var(--text-secondary); margin: 0;">
+        Automation ensures 0-minute delay in responding to leads, maximizing conversion.
+    </p>
+</div>
+''', unsafe_allow_html=True)
 
 
 # --- MAIN APP ---
 
 def main():
-    # Sidebar
     with st.sidebar:
-        st.markdown("""
-        <div class="logo-container">
-            <div>
-                <div class="logo-text">WORKFIX</div>
-                <div class="logo-subtitle">Revenue Auditor</div>
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown('''
+<h2 style="color: #ffffff; margin-bottom: 5px;">WORKFIX</h2>
+<p style="color: #6b7280; font-size: 0.8em; letter-spacing: 2px; margin-bottom: 30px;">AUDIT TERMINAL</p>
+''', unsafe_allow_html=True)
         
-        target_user = st.text_input(
-            "Target Username",
-            placeholder="e.g. alexhormozi",
-            help="Enter the Instagram username without @"
-        )
+        target_user = st.text_input("Target Username", placeholder="e.g. hormozi")
         
         offer_val = st.number_input(
-            "High-Ticket Offer Value (€)",
+            "Offer Value (€)",
             value=3000,
-            min_value=100,
-            max_value=100000,
             step=500,
-            help="The price of their main coaching/consulting offer"
+            help="High-ticket offer price"
         )
         
-        num_posts = st.slider(
-            "Posts to Analyze",
-            min_value=3,
-            max_value=12,
-            value=5,
-            help="More posts = more accurate but slower analysis"
-        )
+        num_posts = st.slider("Lookback Depth", 3, 12, 5)
         
-        st.markdown("<br/>", unsafe_allow_html=True)
-        run_btn = st.button("🔍 RUN LIVE AUDIT", use_container_width=True)
+        st.markdown("---")
         
-        st.markdown("<br/>", unsafe_allow_html=True)
-        st.markdown("""
-        <div class="info-box">
-            <strong>ℹ️ Note:</strong><br/>
-            Scans the last {0} posts for engagement patterns and calculates 
-            potential revenue leaks from unanswered comments.
-        </div>
-        """.format(num_posts), unsafe_allow_html=True)
+        run_btn = st.button("INITIATE AUDIT", use_container_width=True)
         
-        st.markdown("<br/>", unsafe_allow_html=True)
-        st.markdown("""
-        <div class="info-box warning">
-            <strong>⚠️ Rate Limits:</strong><br/>
-            Instagram may block requests from cloud IPs. 
-            For best results, run locally with:
-            <code style="display: block; margin-top: 8px; background: #12121a; padding: 8px; border-radius: 4px;">
-            streamlit run app.py
-            </code>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown('''
+<div style="margin-top: 20px; font-size: 0.75em; color: #6b7280;">
+    System Version 2.4.0<br/>
+    Secure Connection<br/>
+    Live Data Feed
+</div>
+''', unsafe_allow_html=True)
 
-    # Main content area
     if run_btn and target_user:
-        # Clean username
         clean_username = target_user.strip().lstrip('@')
         
-        with st.spinner(f"🔎 Analyzing @{clean_username}..."):
-            profile_data, posts, stats = analyze_instagram(
-                clean_username, 
-                offer_val, 
-                num_posts
-            )
+        with st.spinner(f"Establishing connection to @{clean_username}..."):
+            # time.sleep(1) # Dramatic pause
+            profile_data, posts, stats = analyze_instagram(clean_username, offer_val, num_posts)
 
         if profile_data and stats:
-            # Render all sections
             render_profile_header(profile_data)
             render_metric_cards(stats, num_posts)
-            
-            st.markdown('<div class="custom-divider"></div>', unsafe_allow_html=True)
-            
-            # Two-column layout for chart and table
-            chart_col, table_col = st.columns([1.2, 0.8])
-            
-            with chart_col:
-                render_engagement_chart(posts)
-            
-            with table_col:
-                render_posts_table(posts)
-            
-            st.markdown('<div class="custom-divider"></div>', unsafe_allow_html=True)
-            
-            render_insights(stats, profile_data, offer_val)
-            render_recommendation()
+            render_chart_and_table(posts)
+            render_insights_grid(stats, profile_data, offer_val)
             
             # Export section
             st.markdown("<br/>", unsafe_allow_html=True)
@@ -1001,14 +819,32 @@ def main():
                     file_name=f"workfix_audit_{clean_username}_{datetime.now().strftime('%Y%m%d')}.csv",
                     mime="text/csv"
                 )
-                
+
         elif profile_data and not stats:
             render_profile_header(profile_data)
-            st.warning("⚠️ This account has no recent posts to analyze.")
-    
-    else:
-        render_empty_state()
+            st.warning("Insufficient data points for analysis.")
 
+    else:
+        st.markdown('''
+<div class="empty-container">
+<div class="empty-icon">🔍</div>
+<h1 style="margin-bottom: 16px;">Revenue Leak Auditor</h1>
+<p style="color: var(--text-secondary); max-width: 500px; line-height: 1.6;">
+    Advanced diagnostic tool to identify lost revenue from unanswered engagement.
+    Connects to live Instagram data to estimate lead volume and financial impact.
+</p>
+
+<div class="glass-box">
+    <h4 style="margin-bottom: 12px; color: var(--text-primary);">How to use</h4>
+    <ol style="color: var(--text-secondary); margin-left: 20px; line-height: 1.8;">
+        <li>Enter the target Instagram handle</li>
+        <li>Specify the high-ticket offer value</li>
+        <li>Adjust analysis depth (number of posts)</li>
+        <li>Run audit to generate report</li>
+    </ol>
+</div>
+</div>
+''', unsafe_allow_html=True)
 
 if __name__ == "__main__":
     main()
